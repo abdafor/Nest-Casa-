@@ -1,15 +1,15 @@
 package it.casa.pannello.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,16 +17,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.casa.pannello.ui.theme.Corners
@@ -34,108 +33,129 @@ import it.casa.pannello.ui.theme.FocusGuard
 import it.casa.pannello.ui.theme.GlassButton
 import it.casa.pannello.ui.theme.GlassFocusable
 import it.casa.pannello.ui.theme.GlassPanel
-import it.casa.pannello.ui.theme.PanelBackground
 import it.casa.pannello.ui.theme.Sage
 import it.casa.pannello.ui.theme.Txt
-import it.casa.pannello.ui.weather.WeatherBackground
-import it.casa.pannello.ui.weather.weatherDetails
+import it.casa.pannello.ui.weather.DropIcon
+import it.casa.pannello.ui.weather.LocalScenePalette
+import it.casa.pannello.ui.weather.WeatherIcon
+import it.casa.pannello.weather.WeatherData
 import it.casa.pannello.weather.WeatherUi
 
+/** Dettagli in testo semplice (niente emoji: stesso stile pulito del resto dell'app). */
+private fun details(w: WeatherData): List<String> = buildList {
+    add("Percepita ${w.feels}°")
+    add("Min ${w.min}°  ·  Max ${w.max}°")
+    w.rainPercent?.let { add("Pioggia $it%") }
+    add("Vento ${w.windKmh} km/h")
+    add("Alba ${w.sunrise}")
+    add("Tramonto ${w.sunset}")
+}
+
 /**
- * Meteo a schermo intero: situazione attuale, prossime 24 ore (scorri con ◀ ▶)
- * e prossimi 5 giorni. Indietro = home.
+ * Meteo a schermo intero, sullo stesso sfondo animato della home: situazione attuale con
+ * dettagli, prossime 24 ore (scorri con ◀ ▶) e prossimi 5 giorni. Tutto entra nello schermo,
+ * senza tagli né scorrimenti verticali. Indietro = home.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WeatherScreen(weather: WeatherUi, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val first = remember { FocusRequester() }
+    val pal = LocalScenePalette.current
     val data = (weather as? WeatherUi.Ok)?.data
 
-    Box(Modifier.fillMaxSize()) {
-        if (data != null) {
-            WeatherBackground(data.kind, data.isDay, Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.30f)))
-        } else PanelBackground { }
+    FocusGuard(first, Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val k = maxWidth.value / 1920f
+            fun d(x: Float): Dp = (x * k).dp
+            val tile = RoundedCornerShape(d(36f))
+            val label = Modifier.padding(start = d(18f))
 
-        FocusGuard(first, Modifier.fillMaxSize()) {
-            if (data == null) {
-                Column(Modifier.padding(40.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Txt(if (weather is WeatherUi.Loading) "Meteo in caricamento…" else "Meteo non disponibile", 36.sp, weight = FontWeight.Bold)
+            Column(Modifier.fillMaxSize().padding(horizontal = d(96f), vertical = d(40f))) {
+                if (data == null) {
+                    Txt(
+                        if (weather is WeatherUi.Loading) "Meteo in caricamento…" else "Meteo non disponibile",
+                        (64f * k).sp, color = pal.text, weight = FontWeight.W200, ellipsis = false,
+                    )
+                    Spacer(Modifier.height(d(30f)))
                     GlassButton("‹  Indietro", onBack, focusRequester = first)
-                }
-            } else {
-                Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 40.dp, vertical = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Txt(data.emoji, 88.sp, ellipsis = false, wrap = false)
-                        Spacer(Modifier.width(12.dp))
-                        Txt("${data.temp}°", 96.sp, weight = FontWeight.Bold, ellipsis = false, wrap = false)
-                        Spacer(Modifier.width(28.dp))
+                } else {
+                    // ---- adesso ----
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        WeatherIcon(data.icon, d(150f))
+                        Spacer(Modifier.width(d(10f)))
+                        Txt(
+                            "${data.temp}°", (150f * k).sp, color = pal.text, weight = FontWeight.W200, maxLines = 1,
+                            ellipsis = false, wrap = false, letterSpacing = (-5f * k).sp, lineHeight = (160f * k).sp,
+                        )
+                        Spacer(Modifier.width(d(44f)))
                         Column(Modifier.weight(1f)) {
-                            Txt("${data.place} · ${data.description}", 32.sp, weight = FontWeight.Bold, ellipsis = false)
+                            Txt("${data.description} · ${data.place}", (48f * k).sp, color = pal.text, weight = FontWeight.Medium, ellipsis = false)
+                            Spacer(Modifier.height(d(10f)))
                             FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(d(14f)),
+                                verticalArrangement = Arrangement.spacedBy(d(12f)),
                             ) {
-                                weatherDetails(data).forEach {
+                                details(data).forEach {
                                     GlassPanel(shape = Corners.Pill) {
-                                        Txt(it, 20.sp, Modifier.padding(horizontal = 16.dp, vertical = 6.dp), ellipsis = false, wrap = false)
+                                        Txt(it, (26f * k).sp, Modifier.padding(horizontal = d(24f), vertical = d(10f)), ellipsis = false, wrap = false)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(d(18f)))
+
+                    // ---- prossime ore ----
+                    Txt("PROSSIME ORE", (22f * k).sp, label, color = pal.soft, weight = FontWeight.Medium, ellipsis = false, wrap = false, letterSpacing = (3f * k).sp)
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth().height(d(236f)),
+                        horizontalArrangement = Arrangement.spacedBy(d(20f)),
+                        contentPadding = PaddingValues(horizontal = d(18f), vertical = d(18f)),
+                    ) {
+                        itemsIndexed(data.hours) { i, h ->
+                            GlassFocusable({}, Modifier.width(d(150f)).fillMaxHeight(), tile, if (i == 0) first else null) {
+                                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                    Txt(h.time, (24f * k).sp, color = Sage.InkSoft, weight = FontWeight.Medium, maxLines = 1, ellipsis = false, wrap = false)
+                                    WeatherIcon(h.icon, d(64f))
+                                    Txt("${h.temp}°", (36f * k).sp, weight = FontWeight.SemiBold, maxLines = 1, ellipsis = false, wrap = false)
+                                    h.rain?.let {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            DropIcon(d(22f))
+                                            Spacer(Modifier.width(d(4f)))
+                                            Txt("$it%", (22f * k).sp, color = Sage.InkSoft, ellipsis = false, wrap = false)
+                                        }
                                     }
                                 }
                             }
                         }
                     }
 
-                    Txt("Prossime ore", 24.sp, weight = FontWeight.SemiBold)
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 16.dp),
-                    ) {
-                        itemsIndexed(data.hours) { i, h ->
-                            GlassFocusable(
-                                onClick = {},
-                                modifier = Modifier.width(100.dp).height(132.dp),
-                                focusRequester = if (i == 0) first else null,
-                            ) {
-                                Column(
-                                    Modifier.fillMaxSize().padding(6.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center,
-                                ) {
-                                    Txt(h.time, 19.sp, color = Sage.InkSoft, weight = FontWeight.Medium, maxLines = 1, ellipsis = false)
-                                    Txt(h.emoji, 34.sp, ellipsis = false, wrap = false)
-                                    Txt("${h.temp}°", 28.sp, weight = FontWeight.Bold, maxLines = 1, ellipsis = false)
-                                    Txt(h.rain?.let { "💧 $it%" } ?: " ", 16.sp, color = Sage.InkSoft, maxLines = 1, ellipsis = false)
-                                }
-                            }
-                        }
-                    }
-
-                    Txt("Prossimi 5 giorni", 24.sp, weight = FontWeight.SemiBold)
+                    // ---- prossimi 5 giorni ----
+                    Txt("PROSSIMI 5 GIORNI", (22f * k).sp, label, color = pal.soft, weight = FontWeight.Medium, ellipsis = false, wrap = false, letterSpacing = (3f * k).sp)
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        Modifier.fillMaxWidth().height(d(236f)).padding(horizontal = d(18f), vertical = d(18f)),
+                        horizontalArrangement = Arrangement.spacedBy(d(20f)),
                     ) {
-                        data.days.forEach { d ->
-                            GlassFocusable(onClick = {}, modifier = Modifier.weight(1f).height(140.dp)) {
-                                Column(
-                                    Modifier.fillMaxSize().padding(6.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center,
-                                ) {
-                                    Txt(d.label, 21.sp, weight = FontWeight.SemiBold, maxLines = 1, ellipsis = false, align = TextAlign.Center)
-                                    Txt(d.emoji, 38.sp, ellipsis = false, wrap = false)
-                                    Txt("${d.max}° / ${d.min}°", 21.sp, weight = FontWeight.Bold, maxLines = 1, ellipsis = false)
-                                    Txt(d.rain?.let { "💧 $it%" } ?: " ", 16.sp, color = Sage.InkSoft, maxLines = 1, ellipsis = false)
+                        data.days.forEach { day ->
+                            GlassFocusable({}, Modifier.weight(1f).fillMaxHeight(), tile) {
+                                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                    Txt(day.label, (28f * k).sp, weight = FontWeight.SemiBold, maxLines = 1, ellipsis = false, align = TextAlign.Center)
+                                    WeatherIcon(day.icon, d(70f))
+                                    Txt("${day.min}° / ${day.max}°", (30f * k).sp, weight = FontWeight.SemiBold, maxLines = 1, ellipsis = false, wrap = false)
+                                    day.rain?.let {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            DropIcon(d(22f))
+                                            Spacer(Modifier.width(d(4f)))
+                                            Txt("$it%", (22f * k).sp, color = Sage.InkSoft, ellipsis = false, wrap = false)
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
-                    GlassButton("‹  Indietro", onBack, Modifier.padding(horizontal = 14.dp))
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.weight(1f))
+                    GlassButton("‹  Indietro", onBack, Modifier.padding(start = d(18f)))
                 }
             }
         }

@@ -36,6 +36,7 @@ import it.casa.pannello.ui.theme.GlassButton
 import it.casa.pannello.ui.theme.GlassPanel
 import it.casa.pannello.ui.theme.Sage
 import it.casa.pannello.ui.theme.Txt
+import it.casa.pannello.ui.weather.LocalScenePalette
 
 /**
  * "Impostazioni dal telefono": mostra un QR e un indirizzo. Dal telefono (stesso Wi-Fi)
@@ -46,6 +47,7 @@ import it.casa.pannello.ui.theme.Txt
 fun PhoneSetupScreen(store: SecureStore, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val closeFocus = remember { FocusRequester() }
+    val pal = LocalScenePalette.current
     var url by remember { mutableStateOf<String?>(null) }
     var started by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
@@ -62,7 +64,7 @@ fun PhoneSetupScreen(store: SecureStore, onBack: () -> Unit) {
         Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Txt("Impostazioni dal telefono", 44.sp, weight = FontWeight.Bold)
+        Txt("Impostazioni dal telefono", 48.sp, color = pal.text, weight = FontWeight.W200, ellipsis = false)
         val address = url
         when {
             saved -> GlassPanel {
@@ -82,13 +84,13 @@ fun PhoneSetupScreen(store: SecureStore, onBack: () -> Unit) {
                 )
                 Spacer(Modifier.width(32.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Txt("1. Collega il telefono allo STESSO Wi-Fi della TV", 24.sp)
-                    Txt("2. Inquadra il QR (oppure scrivi questo indirizzo):", 24.sp)
+                    Txt("1. Collega il telefono allo STESSO Wi-Fi della TV", 24.sp, color = pal.text, ellipsis = false)
+                    Txt("2. Inquadra il QR (oppure scrivi questo indirizzo):", 24.sp, color = pal.text, ellipsis = false)
                     GlassPanel(shape = RoundedCornerShape(20.dp)) {
                         Txt(address, 26.sp, Modifier.padding(horizontal = 20.dp, vertical = 12.dp), weight = FontWeight.Bold, maxLines = 1)
                     }
-                    Txt("3. Scrivi utente e password e premi «Salva sulla TV»", 24.sp)
-                    Txt("Funziona solo in casa e si spegne da solo dopo il salvataggio.", 20.sp, color = Sage.InkSoft)
+                    Txt("3. Scrivi utente e password e premi «Salva sulla TV»", 24.sp, color = pal.text, ellipsis = false)
+                    Txt("Funziona solo in casa e si spegne da solo dopo il salvataggio.", 20.sp, color = pal.soft, ellipsis = false)
                 }
             }
         }

@@ -31,6 +31,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -58,9 +62,7 @@ import it.casa.pannello.ui.theme.Sage
 import it.casa.pannello.ui.theme.Txt
 import it.casa.pannello.ui.weather.ScenePalette
 import it.casa.pannello.ui.weather.WeatherIcon
-import it.casa.pannello.ui.weather.WeatherScene
-import it.casa.pannello.ui.weather.palette
-import it.casa.pannello.ui.weather.sceneFor
+import it.casa.pannello.ui.weather.LocalScenePalette
 import it.casa.pannello.weather.WeatherUi
 import kotlinx.coroutines.delay
 import java.time.ZoneId
@@ -88,14 +90,10 @@ fun HomeScreen(
     updateAvailable: Boolean = false,
 ) {
     val defaultFocus = remember { FocusRequester() }
-    val data = (weather as? WeatherUi.Ok)?.data
-    val scene = remember(data?.kind, data?.isDay) { sceneFor(data) }
-    val pal = palette(scene)
+    val pal = LocalScenePalette.current   // la scena meteo di sfondo è disegnata una volta sola in MainActivity
     val cameras = settings.cameras
 
     FocusGuard(defaultFocus, Modifier.fillMaxSize()) {
-        WeatherScene(scene, Modifier.fillMaxSize())
-
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val k = maxWidth.value / 1920f
             fun d(x: Float): Dp = (x * k).dp
@@ -293,8 +291,8 @@ private fun WeatherBlock(
 }
 
 /**
- * Elemento selezionabile SENZA riquadro: da fermo è "fuso" con lo sfondo; quando ha il focus
- * compare lo stesso vetro bianco delle altre card (pannello trasparente, bordo bianco fine, alone).
+ * Elemento selezionabile SENZA riquadro e SENZA bordo: da fermo è "fuso" con lo sfondo;
+ * quando ha il focus compare solo un alone bianco morbido dietro (e un minimo ingrandimento).
  */
 @Composable
 private fun PlainFocusable(
@@ -305,14 +303,26 @@ private fun PlainFocusable(
 ) {
     val st = FocusStyle.Home
     var focused by remember { mutableStateOf(false) }
-    val f by animateFloatAsState(if (focused) 1f else 0f, tween(240), label = "focusMeteo")
+    val f by animateFloatAsState(if (focused) 1f else 0f, tween(260), label = "focusMeteo")
     Box(
         Modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .graphicsLayer { scaleX = 1f + (st.scale - 1f) * f; scaleY = 1f + (st.scale - 1f) * f }
             .onFocusChanged { focused = it.isFocused }
-            .alpha(0.92f + 0.08f * f)
-            .glass(RoundedCornerShape((40f * k).dp), f, st, quiet = true)
+            .alpha(0.90f + 0.10f * f)
+            .drawBehind {
+                if (f > 0.01f) {
+                    val w = size.width
+                    val h = size.height
+                    drawRect(
+                        Brush.radialGradient(
+                            listOf(Color.White.copy(alpha = 0.34f * f), Color.White.copy(alpha = 0.12f * f), Color.Transparent),
+                            center = Offset(w / 2f, h / 2f), radius = maxOf(w, h) * 0.78f,
+                        ),
+                        topLeft = Offset(-w * 0.6f, -h * 0.6f), size = Size(w * 2.2f, h * 2.2f),
+                    )
+                }
+            }
             .clickable(onClick = onClick)
     ) { content() }
 }

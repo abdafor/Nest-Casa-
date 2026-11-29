@@ -22,6 +22,19 @@ private val MoonColor = Color(0xFFF3E2A9)
 private val DropColor = Color(0xFF86B6D2)
 private val Shade = Color(0xFF1E2D24).copy(alpha = 0.16f)
 
+/** Goccia piccola (probabilità di pioggia). */
+@Composable
+fun DropIcon(size: Dp, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(size)) {
+        val s = this.size.minDimension
+        val p = Path().apply {
+            moveTo(s * 0.5f, s * 0.04f); lineTo(s * 0.20f, s * 0.56f)
+            addOval(Rect(Offset(s * 0.5f, s * 0.64f), s * 0.30f)); moveTo(s * 0.5f, s * 0.04f); lineTo(s * 0.80f, s * 0.56f); close()
+        }
+        drawPath(p, DropColor)
+    }
+}
+
 /** Icone meteo disegnate (sole, luna, nuvole, gocce...). */
 @Composable
 fun WeatherIcon(kind: IconKind, size: Dp, modifier: Modifier = Modifier) {

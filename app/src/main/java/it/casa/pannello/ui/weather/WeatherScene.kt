@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -66,6 +67,12 @@ class ScenePalette(val text: Color, val soft: Color)
 fun palette(scene: Scene) =
     if (scene.dark) ScenePalette(Color(0xFFF2F7F0), Color(0xFFC9D6CD))
     else ScenePalette(Color(0xFF1E2D24), Color(0xFF3F5446))
+
+/** Colori del testo che sta DIRETTAMENTE sullo sfondo della scena (fuori dalle card di vetro). */
+val LocalScenePalette = compositionLocalOf { ScenePalette(Color(0xFF1E2D24), Color(0xFF3F5446)) }
+
+/** Vero se la scena è scura (notte): il vetro diventa più opaco per tenere leggibile il testo scuro. */
+val LocalSceneDark = compositionLocalOf { false }
 
 private class Particle(val x: Float, val y: Float, val p: Float)
 

@@ -80,7 +80,8 @@ jobs:
           path: il-mio-pannello.apk
 
       - name: Pubblica la Release
-        if: steps.sign.outputs.signed == 'true'
+        # Con "[bozza]" nel messaggio del commit la build viene provata ma NON pubblicata.
+        if: steps.sign.outputs.signed == 'true' && !contains(github.event.head_commit.message, '[bozza]')
         run: |
           VERSION="1.2.${{ github.run_number }}"
           gh release create "v$VERSION" il-mio-pannello.apk \

@@ -73,6 +73,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import it.casa.pannello.ui.weather.LocalSceneDark
+import it.casa.pannello.ui.weather.LocalScenePalette
 import kotlinx.coroutines.delay
 
 /** Angoli molto arrotondati ovunque: li cambi qui. */
@@ -97,7 +99,7 @@ data class FocusStyle(
 ) {
     companion object {
         val Default = FocusStyle(1.08f, 5.dp, 44.dp, 0.60f, 0.30f)
-        val Home = FocusStyle(1.02f, 3.dp, 64.dp, 0.45f, 0.10f)
+        val Home = FocusStyle(1.03f, 3.dp, 64.dp, 0.45f, 0.22f)
     }
 }
 
@@ -144,10 +146,12 @@ fun Modifier.glass(
     focus: Float = 0f,
     style: FocusStyle = FocusStyle.Default,
     quiet: Boolean = false,
+    dark: Boolean = false,
 ): Modifier {
     val vis = if (quiet) focus else 1f                       // visibilità del "vetro"
-    val top = if (quiet) 0.16f * focus else 0.70f + 0.27f * focus
-    val bottom = if (quiet) 0.06f * focus else 0.42f + 0.44f * focus
+    // Sulla scena notte il vetro è più opaco, così il testo scuro resta leggibile.
+    val top = if (quiet) 0.16f * focus else if (dark) 0.88f + 0.10f * focus else 0.70f + 0.27f * focus
+    val bottom = if (quiet) 0.06f * focus else if (dark) 0.76f + 0.20f * focus else 0.42f + 0.44f * focus
     return this
         .outerShadow(shape, Sage.Dark.copy(alpha = (0.22f + style.shadowAlpha * focus) * vis), (22f + 14f * focus).dp, 8.dp)
         .outerShadow(shape, Color.White.copy(alpha = style.glowAlpha * focus), style.glowBlur)
@@ -164,7 +168,7 @@ fun Modifier.glass(
 /** Card in vetro NON selezionabile (informazioni). */
 @Composable
 fun GlassPanel(modifier: Modifier = Modifier, shape: Shape = Corners.Card, content: @Composable BoxScope.() -> Unit) {
-    Box(modifier.glass(shape), content = content)
+    Box(modifier.glass(shape, dark = LocalSceneDark.current), content = content)
 }
 
 /**
@@ -182,24 +186,25 @@ fun GlassFocusable(
 ) {
     var focused by remember { mutableStateOf(false) }
     val style = LocalFocusStyle.current
+    val dark = LocalSceneDark.current
     val f by animateFloatAsState(if (focused) 1f else 0f, tween(240), label = "focus")
     Box(
         modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .graphicsLayer { scaleX = 1f + (style.scale - 1f) * f; scaleY = 1f + (style.scale - 1f) * f }
             .onFocusChanged { focused = it.isFocused }
-            .glass(shape, f, style)
-            .veil(1f - f)
+            .glass(shape, f, style, dark = dark)
+            .veil(1f - f, dark)
             .clickable(onClick = onClick)
     ) {
         CompositionLocalProvider(LocalFocused provides focused) { content(focused) }
     }
 }
 
-/** Velo chiaro che attenua gli elementi non selezionati. */
-private fun Modifier.veil(amount: Float): Modifier = drawWithContent {
+/** Velo che attenua gli elementi non selezionati (scuro sulla notte, chiaro altrove). */
+private fun Modifier.veil(amount: Float, dark: Boolean = false): Modifier = drawWithContent {
     drawContent()
-    if (amount > 0.01f) drawRect(Color.White.copy(alpha = 0.18f * amount))
+    if (amount > 0.01f) drawRect((if (dark) Color.Black else Color.White).copy(alpha = 0.16f * amount))
 }
 
 /**
@@ -323,17 +328,19 @@ fun GlassField(
     var focused by remember { mutableStateOf(false) }
     val f by animateFloatAsState(if (focused) 1f else 0f, tween(240), label = "focusCampo")
     val keyboard = LocalSoftwareKeyboardController.current
+    val dark = LocalSceneDark.current
+    val pal = LocalScenePalette.current
     Column(modifier) {
         Txt(
-            label, labelSize, color = if (focused) Sage.Ink else Sage.InkSoft, weight = FontWeight.Medium,
+            label, labelSize, color = if (focused) pal.text else pal.soft, weight = FontWeight.Medium,
             modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
         )
         Box(
             Modifier
                 .fillMaxWidth()
                 .graphicsLayer { scaleX = 1f + 0.03f * f; scaleY = 1f + 0.03f * f }
-                .glass(Corners.Inner, f)
-                .veil(1f - f)
+                .glass(Corners.Inner, f, dark = dark)
+                .veil(1f - f, dark)
         ) {
             BasicTextField(
                 value = value,

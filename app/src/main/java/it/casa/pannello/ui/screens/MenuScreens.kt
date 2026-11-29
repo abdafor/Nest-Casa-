@@ -38,7 +38,16 @@ import it.casa.pannello.update.UpdateInfo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import it.casa.pannello.ui.theme.MenuIcon
+import it.casa.pannello.ui.theme.MenuIconKind
+import it.casa.pannello.ui.weather.LocalSceneDark
+import it.casa.pannello.ui.weather.LocalScenePalette
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,15 +75,16 @@ private fun Page(
     hint: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val pal = LocalScenePalette.current
     FocusGuard(firstFocus, Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
-                Modifier.widthIn(max = 780.dp).fillMaxSize().verticalScroll(rememberScrollState())
+                Modifier.widthIn(max = 860.dp).fillMaxSize().verticalScroll(rememberScrollState())
                     .padding(horizontal = 40.dp, vertical = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Txt(title, 44.sp, weight = FontWeight.Bold, ellipsis = false)
-                if (hint != null) Txt(hint, 20.sp, color = Sage.InkSoft, ellipsis = false)
+                Txt(title, 48.sp, color = pal.text, weight = FontWeight.W200, ellipsis = false)
+                if (hint != null) Txt(hint, 20.sp, color = pal.soft, ellipsis = false)
                 content()
                 GlassButton("‹  Indietro", onBack, Modifier.fillMaxWidth())
                 Spacer(Modifier.height(24.dp))
@@ -83,7 +93,27 @@ private fun Page(
     }
 }
 
-/** Menu a elenco aperto dall'ingranaggio. */
+private class MenuEntry(val icon: MenuIconKind, val title: String, val sub: String, val action: () -> Unit)
+
+/** Un tasto del menu: icona in cerchio, titolo, sottotitolo breve, freccia. Tutti uguali. */
+@Composable
+private fun MenuButton(e: MenuEntry, modifier: Modifier, focusRequester: FocusRequester?) {
+    GlassFocusable(e.action, modifier, RoundedCornerShape(28.dp), focusRequester) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(52.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.85f)), contentAlignment = Alignment.Center) {
+                MenuIcon(e.icon, 30.dp)
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Txt(e.title, 22.sp, weight = FontWeight.SemiBold, ellipsis = false)
+                Txt(e.sub, 15.sp, color = Sage.InkSoft, ellipsis = false)
+            }
+            Txt("›", 28.sp, color = Sage.Deeper, weight = FontWeight.Bold, wrap = false)
+        }
+    }
+}
+
+/** Menu aperto dall'ingranaggio: tasti uguali in due colonne, in ordine. */
 @Composable
 fun MenuScreen(
     onBack: () -> Unit,
@@ -98,24 +128,27 @@ fun MenuScreen(
 ) {
     BackHandler(onBack = onBack)
     val first = remember { FocusRequester() }
-    val items = listOfNotNull(
-        update?.let { Triple("⬆️", "Aggiornamento disponibile · ${it.name}", onUpdate) },
-        Triple("📷", "Telecamere", onCameras),
-        Triple("👤", "Account", onAccount),
-        Triple("🌤️", "Meteo", onWeather),
-        Triple("🎞️", "Qualità miniature", onQuality),
-        Triple("📱", "Impostazioni dal telefono", onPhone),
-        Triple("ℹ️", "Info versione", onInfo),
+    val entries = listOf(
+        MenuEntry(MenuIconKind.CAMERA, "Telecamere", "Aggiungi o modifica", onCameras),
+        MenuEntry(MenuIconKind.ACCOUNT, "Account", "Utente e password", onAccount),
+        MenuEntry(MenuIconKind.WEATHER, "Meteo", "Scegli la città", onWeather),
+        MenuEntry(MenuIconKind.QUALITY, "Qualità miniature", "Risparmio o Alta", onQuality),
+        MenuEntry(MenuIconKind.PHONE, "Impostazioni dal telefono", "Scrivi con la tastiera", onPhone),
+        MenuEntry(MenuIconKind.INFO, "Info versione", "Versione e aggiornamenti", onInfo),
     )
     Page("Impostazioni", first, onBack) {
-        items.forEachIndexed { i, (icon, label, action) ->
-            GlassFocusable(action, Modifier.fillMaxWidth(), focusRequester = if (i == 0) first else null) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Txt(icon, 30.sp, ellipsis = false, wrap = false)
-                    Spacer(Modifier.width(18.dp))
-                    Txt(label, 28.sp, Modifier.weight(1f), weight = FontWeight.SemiBold, ellipsis = false)
-                    Txt("›", 32.sp, color = Sage.Deeper, weight = FontWeight.Bold)
+        update?.let {   // in cima, a tutta larghezza, solo se c'è un aggiornamento
+            MenuButton(
+                MenuEntry(MenuIconKind.UPDATE, "Aggiornamento disponibile", "Versione ${it.name}: scarica e installa", onUpdate),
+                Modifier.fillMaxWidth().height(80.dp), first,
+            )
+        }
+        entries.chunked(2).forEachIndexed { r, pair ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                pair.forEachIndexed { c, e ->
+                    MenuButton(e, Modifier.weight(1f).fillMaxHeight().heightIn(min = 80.dp), if (update == null && r == 0 && c == 0) first else null)
                 }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -184,7 +217,7 @@ fun InfoScreen(onBack: () -> Unit, onUpdateChecked: (UpdateInfo?) -> Unit = {}) 
             },
             Modifier.fillMaxWidth(), primary = true, focusRequester = first,
         )
-        result?.let { Txt(it, 22.sp, weight = FontWeight.SemiBold, ellipsis = false) }
+        result?.let { Txt(it, 22.sp, color = LocalScenePalette.current.text, weight = FontWeight.SemiBold, ellipsis = false) }
     }
 }
 
@@ -332,7 +365,7 @@ private fun CameraEditor(
                 GlassButton("Tipo: ${type.label}   ›", { type = type.next() }, Modifier.fillMaxWidth())
             }
         }
-        error?.let { Txt(it, 22.sp, color = Sage.Alert, weight = FontWeight.SemiBold, ellipsis = false) }
+        error?.let { Txt(it, 22.sp, color = if (LocalSceneDark.current) Sage.AlertLight else Sage.Alert, weight = FontWeight.SemiBold, ellipsis = false) }
         GlassButton(
             "✓  Salva",
             {

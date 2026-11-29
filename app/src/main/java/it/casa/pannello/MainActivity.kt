@@ -41,7 +41,14 @@ import it.casa.pannello.update.UpdateChecker
 import it.casa.pannello.update.UpdateInfo
 import androidx.compose.ui.platform.LocalContext
 import it.casa.pannello.ui.screens.WeatherScreen
-import it.casa.pannello.ui.theme.PanelBackground
+import androidx.compose.runtime.CompositionLocalProvider
+import it.casa.pannello.ui.theme.FocusStyle
+import it.casa.pannello.ui.theme.LocalFocusStyle
+import it.casa.pannello.ui.weather.LocalSceneDark
+import it.casa.pannello.ui.weather.LocalScenePalette
+import it.casa.pannello.ui.weather.WeatherScene
+import it.casa.pannello.ui.weather.palette
+import it.casa.pannello.ui.weather.sceneFor
 import it.casa.pannello.ui.theme.PanelTheme
 import it.casa.pannello.weather.WeatherClient
 import it.casa.pannello.weather.WeatherUi
@@ -83,6 +90,9 @@ private fun App(store: SecureStore) {
     var update by remember { mutableStateOf<UpdateInfo?>(UpdateChecker.cached(ctx)) }
     LaunchedEffect(Unit) { update = UpdateChecker.checkIfDue(ctx) }
     LaunchedEffect(notice) { if (notice != null) { delay(6_000); notice = null } }
+    val scene = remember((weather as? WeatherUi.Ok)?.data?.kind, (weather as? WeatherUi.Ok)?.data?.isDay) {
+        sceneFor((weather as? WeatherUi.Ok)?.data)
+    }
     fun push(s: Screen) { stack.add(s) }
     fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
 
@@ -91,8 +101,13 @@ private fun App(store: SecureStore) {
             val cam = settings.cameras.firstOrNull { it.id == screen.cameraId }
             if (cam == null) pop() else FullscreenScreen(cam, settings.credentials, onBack = ::pop)
         }
-        else -> PanelBackground {
+        else -> CompositionLocalProvider(
+            LocalScenePalette provides palette(scene),
+            LocalSceneDark provides scene.dark,
+            LocalFocusStyle provides FocusStyle.Home,
+        ) {
             Box(Modifier.fillMaxSize()) {
+                WeatherScene(scene, Modifier.fillMaxSize())   // stesso sfondo animato in home, menu e impostazioni
                 when (screen) {
                     Screen.Home -> HomeScreen(
                         settings = settings,
