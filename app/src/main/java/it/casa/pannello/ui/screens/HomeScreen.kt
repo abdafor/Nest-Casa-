@@ -31,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -52,6 +51,7 @@ import it.casa.pannello.ui.theme.FocusStyle
 import it.casa.pannello.ui.theme.GearIcon
 import it.casa.pannello.ui.theme.GlassFocusable
 import it.casa.pannello.ui.theme.GlassIconButton
+import it.casa.pannello.ui.theme.glass
 import it.casa.pannello.ui.theme.GlassPanel
 import it.casa.pannello.ui.theme.LocalFocusStyle
 import it.casa.pannello.ui.theme.Sage
@@ -104,22 +104,21 @@ fun HomeScreen(
             CompositionLocalProvider(LocalFocusStyle provides FocusStyle.Home) {
                 Column(Modifier.fillMaxSize().padding(horizontal = margin, vertical = d(36f))) {
                     // ---- riga in alto: ora | meteo | ingranaggio ----
-                    Box(Modifier.fillMaxWidth()) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                            Clock(k, pal, Modifier.weight(1f))
-                            Box(Modifier.padding(top = d(64f))) {
-                                WeatherBlock(
-                                    weather, pal, k, onOpenWeather,
-                                    focusRequester = if (cameras.isEmpty()) defaultFocus else null,
-                                )
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                        Clock(k, pal, Modifier.weight(1f))
+                        // Colonna a destra: prima l'ingranaggio, poi il meteo SOTTO (mai sovrapposti).
+                        Column(horizontalAlignment = Alignment.End) {
+                            Box(Modifier.padding(end = d(8f))) {
+                                GlassIconButton(onOpenSettings, size = d(80f)) { GearIcon(size = d(38f)) }
+                                if (updateAvailable) {   // pallino: c'è un aggiornamento (si scarica dal menu)
+                                    Box(Modifier.align(Alignment.TopEnd).size(d(22f)).clip(CircleShape).background(Sage.Alert))
+                                }
                             }
-                        }
-                        // Ingranaggio tondo in vetro, piccolo, nell'angolo in alto a destra.
-                        Box(Modifier.align(Alignment.TopEnd).padding(end = d(30f), top = d(4f))) {
-                            GlassIconButton(onOpenSettings, size = d(80f)) { GearIcon(size = d(38f)) }
-                            if (updateAvailable) {   // pallino: c'è un aggiornamento (si scarica dal menu)
-                                Box(Modifier.align(Alignment.TopEnd).size(d(22f)).clip(CircleShape).background(Sage.Alert))
-                            }
+                            Spacer(Modifier.height(d(14f)))
+                            WeatherBlock(
+                                weather, pal, k, onOpenWeather,
+                                focusRequester = if (cameras.isEmpty()) defaultFocus else null,
+                            )
                         }
                     }
                     Spacer(Modifier.height(d(20f)))
@@ -259,29 +258,29 @@ private fun WeatherBlock(
     focusRequester: FocusRequester?,
 ) {
     PlainFocusable(onClick, focusRequester, k) {
-        Column(Modifier.padding(horizontal = (28f * k).dp, vertical = (6f * k).dp), horizontalAlignment = Alignment.End) {
+        Column(Modifier.padding(horizontal = (34f * k).dp, vertical = (20f * k).dp), horizontalAlignment = Alignment.End) {
             when (weather) {
                 is WeatherUi.Ok -> {
                     val w = weather.data
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        WeatherIcon(w.icon, (200f * k).dp)
-                        Spacer(Modifier.width((20f * k).dp))
+                        WeatherIcon(w.icon, (112f * k).dp)
+                        Spacer(Modifier.width((14f * k).dp))
                         Txt(
-                            "${w.temp}°", (196f * k).sp, color = pal.text, weight = FontWeight.W200, maxLines = 1,
-                            ellipsis = false, wrap = false, letterSpacing = (-6f * k).sp, lineHeight = (210f * k).sp,
+                            "${w.temp}°", (118f * k).sp, color = pal.text, weight = FontWeight.W200, maxLines = 1,
+                            ellipsis = false, wrap = false, letterSpacing = (-4f * k).sp, lineHeight = (126f * k).sp,
                         )
                     }
-                    Txt("${w.description} · ${w.place}", (40f * k).sp, color = pal.soft, weight = FontWeight.Medium, ellipsis = false)
-                    Spacer(Modifier.height((14f * k).dp))
+                    Txt("${w.description} · ${w.place}", (30f * k).sp, color = pal.soft, weight = FontWeight.Medium, ellipsis = false)
+                    Spacer(Modifier.height((10f * k).dp))
                     // Solo "Prossimi giorni": compatto, 5 colonne (giorno, icona, min/max).
-                    Txt("PROSSIMI GIORNI", (22f * k).sp, color = pal.soft, weight = FontWeight.Medium, ellipsis = false, wrap = false, letterSpacing = (3f * k).sp)
-                    Spacer(Modifier.height((6f * k).dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy((30f * k).dp)) {
+                    Txt("PROSSIMI GIORNI", (16f * k).sp, color = pal.soft, weight = FontWeight.Medium, ellipsis = false, wrap = false, letterSpacing = (2.5f * k).sp)
+                    Spacer(Modifier.height((4f * k).dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy((26f * k).dp)) {
                         w.days.forEach { day ->
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Txt(day.label.substringBefore(' '), (28f * k).sp, color = pal.text, weight = FontWeight.SemiBold, maxLines = 1, ellipsis = false)
-                                WeatherIcon(day.icon, (60f * k).dp)
-                                Txt("${day.min}° / ${day.max}°", (26f * k).sp, color = pal.soft, maxLines = 1, ellipsis = false, wrap = false)
+                                Txt(day.label.substringBefore(' '), (22f * k).sp, color = pal.text, weight = FontWeight.SemiBold, maxLines = 1, ellipsis = false)
+                                WeatherIcon(day.icon, (40f * k).dp)
+                                Txt("${day.min}° / ${day.max}°", (20f * k).sp, color = pal.soft, maxLines = 1, ellipsis = false, wrap = false)
                             }
                         }
                     }
@@ -294,8 +293,8 @@ private fun WeatherBlock(
 }
 
 /**
- * Elemento selezionabile SENZA riquadro: da fermo è trasparente (leggermente attenuato);
- * quando ha il focus compare l'anello salvia chiaro con alone largo, come le altre tessere.
+ * Elemento selezionabile SENZA riquadro: da fermo è "fuso" con lo sfondo; quando ha il focus
+ * compare lo stesso vetro bianco delle altre card (pannello trasparente, bordo bianco fine, alone).
  */
 @Composable
 private fun PlainFocusable(
@@ -307,20 +306,13 @@ private fun PlainFocusable(
     val st = FocusStyle.Home
     var focused by remember { mutableStateOf(false) }
     val f by animateFloatAsState(if (focused) 1f else 0f, tween(240), label = "focusMeteo")
-    val shape = RoundedCornerShape((44f * k).dp)
     Box(
         Modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .graphicsLayer { scaleX = 1f + (st.scale - 1f) * f; scaleY = 1f + (st.scale - 1f) * f }
             .onFocusChanged { focused = it.isFocused }
             .alpha(0.92f + 0.08f * f)
-            .shadow(
-                (st.glowElevation.value * f).dp, shape, clip = false,
-                ambientColor = st.glowColor.copy(alpha = f), spotColor = st.glowColor.copy(alpha = f),
-            )
-            .clip(shape)
-            .background(Color.White.copy(alpha = 0.16f * f))
-            .border((st.borderWidth.value * f).dp, st.borderColor.copy(alpha = f), shape)
+            .glass(RoundedCornerShape((40f * k).dp), f, st, quiet = true)
             .clickable(onClick = onClick)
     ) { content() }
 }

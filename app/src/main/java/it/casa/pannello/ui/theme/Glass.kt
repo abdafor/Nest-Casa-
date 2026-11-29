@@ -32,7 +32,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -75,19 +83,21 @@ object Corners {
 }
 
 /**
- * Aspetto dell'elemento selezionato. [Default] = per le schermate chiare (bordo salvia scuro);
- * [Home] = per la home con scene meteo (bordo salvia chiaro #BFD3B0, alone largo, ingrandimento ~2%).
+ * Aspetto dell'elemento selezionato: sempre BIANCO (bordo e alone), mai verde.
+ * [Default] = schermate chiare: ingrandimento 8%, bordo 5 dp + ombra scura più marcata (per
+ * staccare dal fondo chiaro). [Home] = home con scene meteo: ingrandimento 2%, bordo fine
+ * e alone bianco largo.
  */
 data class FocusStyle(
     val scale: Float,
     val borderWidth: Dp,
-    val borderColor: Color,
-    val glowColor: Color,
-    val glowElevation: Dp,
+    val glowBlur: Dp,
+    val glowAlpha: Float,
+    val shadowAlpha: Float,
 ) {
     companion object {
-        val Default = FocusStyle(1.08f, 5.dp, Color(0xFF4B6343), Color(0xFF4B6343), 38.dp)
-        val Home = FocusStyle(1.02f, 6.dp, Color(0xFFBFD3B0), Color(0xFFBFD3B0), 80.dp)
+        val Default = FocusStyle(1.08f, 5.dp, 44.dp, 0.60f, 0.30f)
+        val Home = FocusStyle(1.02f, 3.dp, 64.dp, 0.45f, 0.10f)
     }
 }
 
@@ -97,36 +107,59 @@ val LocalFocusStyle = compositionLocalOf { FocusStyle.Default }
 val LocalFocused = compositionLocalOf { false }
 
 /**
- * Effetto vetro smerigliato bianco: gradiente bianco semi-trasparente, bordo chiaro sottile
- * e ombra morbida. (Compose non sa sfocare ciò che sta DIETRO una card, quindi la sfocatura
- * è simulata dallo sfondo a sfumature + trasparenza.)
- *
- * [focus] va da 0 (non selezionato) a 1 (selezionato). Con focus alto: bordo spesso verde
- * salvia SCURO (5 dp), alone/ombra salvia e sfondo quasi opaco, ben visibili da 3 metri.
+ * Ombra/alone disegnato SOLO FUORI dalla forma. (L'ombra di sistema traspare attraverso il
+ * vetro semitrasparente e crea un "riquadro" scuro dentro la card: così non succede.)
  */
-fun Modifier.glass(shape: Shape = Corners.Card, focus: Float = 0f, style: FocusStyle = FocusStyle.Default): Modifier = this
-    .shadow(
-        elevation = (12f + (style.glowElevation.value - 12f) * focus).dp,
-        shape = shape,
-        clip = false,
-        ambientColor = lerp(Sage.Dark.copy(alpha = 0.18f), style.glowColor, focus),
-        spotColor = lerp(Sage.Dark.copy(alpha = 0.30f), style.glowColor, focus),
-    )
-    .clip(shape)
-    .background(
-        Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = 0.78f + 0.20f * focus),
-                Color.White.copy(alpha = 0.48f + 0.40f * focus),
-            )
+fun Modifier.outerShadow(shape: Shape, color: Color, blur: Dp, dy: Dp = 0.dp): Modifier = drawBehind {
+    if (color.alpha < 0.01f || blur.value <= 0.5f) return@drawBehind
+    val path = Path().apply {
+        when (val o = shape.createOutline(size, layoutDirection, this@drawBehind)) {
+            is Outline.Rectangle -> addRect(o.rect)
+            is Outline.Rounded -> addRoundRect(o.roundRect)
+            is Outline.Generic -> addPath(o.path)
+        }
+    }
+    clipPath(path, ClipOp.Difference) {
+        drawIntoCanvas { canvas ->
+            val paint = android.graphics.Paint().apply {
+                isAntiAlias = true
+                this.color = color.toArgb()
+                setShadowLayer(blur.toPx(), 0f, dy.toPx(), color.toArgb())
+            }
+            canvas.nativeCanvas.drawPath(path.asAndroidPath(), paint)
+        }
+    }
+}
+
+/**
+ * Effetto vetro bianco uniforme per TUTTO (card, pillole, pulsanti, ingranaggio, tessere):
+ * gradiente bianco semi-trasparente, bordo bianco fine, ombra morbida solo all'esterno.
+ *
+ * [focus] va da 0 (non selezionato) a 1 (selezionato). Con focus alto: bordo bianco più spesso,
+ * alone bianco largo, vetro più chiaro/opaco, ingrandimento (in [GlassFocusable]).
+ * [quiet] = da fermo non si vede nulla (né vetro né bordo né ombra): usato dal meteo "fuso".
+ */
+fun Modifier.glass(
+    shape: Shape = Corners.Card,
+    focus: Float = 0f,
+    style: FocusStyle = FocusStyle.Default,
+    quiet: Boolean = false,
+): Modifier {
+    val vis = if (quiet) focus else 1f                       // visibilità del "vetro"
+    val top = if (quiet) 0.16f * focus else 0.70f + 0.27f * focus
+    val bottom = if (quiet) 0.06f * focus else 0.42f + 0.44f * focus
+    return this
+        .outerShadow(shape, Sage.Dark.copy(alpha = (0.22f + style.shadowAlpha * focus) * vis), (22f + 14f * focus).dp, 8.dp)
+        .outerShadow(shape, Color.White.copy(alpha = style.glowAlpha * focus), style.glowBlur)
+        .clip(shape)
+        .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = top), Color.White.copy(alpha = bottom))))
+        .border(
+            width = ((1f + (style.borderWidth.value - 1f) * focus) * vis).dp,
+            brush = if (focus > 0.02f) SolidColor(Color.White.copy(alpha = 0.90f + 0.10f * focus))
+            else Brush.linearGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.35f))),
+            shape = shape,
         )
-    )
-    .border(
-        width = (1f + (style.borderWidth.value - 1f) * focus).dp,
-        brush = if (focus > 0.02f) SolidColor(lerp(Color.White.copy(alpha = 0.9f), style.borderColor, focus))
-        else Brush.linearGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.35f))),
-        shape = shape,
-    )
+}
 
 /** Card in vetro NON selezionabile (informazioni). */
 @Composable
